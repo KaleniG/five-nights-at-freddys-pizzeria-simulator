@@ -15,6 +15,7 @@
 , p7zip
 , util-linux
 , xdotool
+, pkgsCross
   # Where the game is kept, e.g. "$HOME/Games/FreddyFazbearsPizzeriaSimulator".
   # null: ~/.local/share/five-nights-at-freddys-pizzeria-simulator
 , gameFolder ? null
@@ -25,6 +26,17 @@ let
   dxvk = fetchurl {
     url = "https://github.com/doitsujin/dxvk/releases/download/v2.7.1/dxvk-2.7.1.tar.gz";
     hash = "sha256-2Fznx59X7NdlqqG55wB8uHXm/en20zHfeZvOc9UTzoc=";
+  };
+
+  # Two small Windows programs that are loaded with the game, see the folder mouse
+  helper = (pkgsCross.mingw-msvcrt-i686 or pkgsCross.mingw32).stdenv.mkDerivation {
+    name = "five-nights-at-freddys-pizzeria-simulator-helper";
+    src = ./mouse;
+    buildPhase = ''
+      $CC -O2 -Wall -Wextra -static -o start.exe start.c
+      $CC -O2 -Wall -Wextra -static -shared -o mouse.dll mouse.c
+    '';
+    installPhase = "install -Dm644 -t $out start.exe mouse.dll";
   };
 
   wrapperArgs = [
@@ -43,7 +55,7 @@ stdenv.mkDerivation {
 
   src = lib.fileset.toSource {
     root = ./.;
-    fileset = lib.fileset.unions [ ./five-nights-at-freddys-pizzeria-simulator ./icon.png ];
+    fileset = lib.fileset.unions [ ./five-nights-at-freddys-pizzeria-simulator ./icon.png ./mouse ];
   };
 
   nativeBuildInputs = [ makeWrapper copyDesktopItems ];
@@ -72,7 +84,7 @@ stdenv.mkDerivation {
   '';
 
   postFixup = ''
-    wrapProgram $out/bin/five-nights-at-freddys-pizzeria-simulator ${lib.escapeShellArgs wrapperArgs} --set FIVENIGHTSATFREDDYSPIZZERIASIMULATOR_DXVK $out/share/five-nights-at-freddys-pizzeria-simulator/d3d9.dll
+    wrapProgram $out/bin/five-nights-at-freddys-pizzeria-simulator ${lib.escapeShellArgs wrapperArgs} --set FIVENIGHTSATFREDDYSPIZZERIASIMULATOR_DXVK $out/share/five-nights-at-freddys-pizzeria-simulator/d3d9.dll --set FIVENIGHTSATFREDDYSPIZZERIASIMULATOR_HELPER ${helper}
   '';
 
   meta = {
